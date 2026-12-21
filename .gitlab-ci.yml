@@ -334,3 +334,52 @@ ui-update-infra:
         - .gitlab-ci.yml
         - plc-industrial-ui/**/*
       when: on_success
+
+# Kubernetes CR management API, deployed separately from the query service.
+manager-test:
+  extends: .service-test
+  variables:
+    MODULE: plc-connection-manager
+  rules:
+    - changes:
+        - .gitlab-ci.yml
+        - pom.xml
+        - plc-connection-manager/**/*
+
+manager-build:
+  extends: .service-build
+  variables:
+    MODULE: plc-connection-manager
+  rules:
+    - changes:
+        - .gitlab-ci.yml
+        - pom.xml
+        - plc-connection-manager/**/*
+
+manager-image:
+  extends: .image-build
+  needs:
+    - job: manager-build
+      artifacts: true
+  variables:
+    MODULE: plc-connection-manager
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $IMAGE_PUSH_ENABLED == "true"'
+      changes:
+        - .gitlab-ci.yml
+        - pom.xml
+        - plc-connection-manager/**/*
+
+manager-update-infra:
+  extends: .update-infra
+  needs: [manager-image]
+  variables:
+    MODULE: plc-connection-manager
+    INFRA_APP_PATH: api/plc-connection-manager/overlays/dev
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $IMAGE_PUSH_ENABLED == "true"'
+      changes:
+        - .gitlab-ci.yml
+        - pom.xml
+        - plc-connection-manager/**/*
+      when: on_success

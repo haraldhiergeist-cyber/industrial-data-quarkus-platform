@@ -17,6 +17,7 @@
         <module>plc-collector-service</module>
         <module>plc-persist-service</module>
         <module>plc-query-service</module>
+        <module>plc-connection-manager</module>
     </modules>
 
     <properties>
