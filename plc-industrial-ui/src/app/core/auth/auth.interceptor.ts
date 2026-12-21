@@ -34,10 +34,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
 
   const apiBasePath = environment.apiBasePath;
+  const managerBasePath = environment.connectionManagerBasePath;
   const isRelativeApiCall = req.url.startsWith('/api');
   const isConfiguredApiCall = apiBasePath ? req.url.startsWith(apiBasePath) : false;
 
-  if (!isRelativeApiCall && !isConfiguredApiCall) {
+  const isManagerApiCall = managerBasePath && req.url.startsWith(managerBasePath + '/api/connections');
+
+  if (!isRelativeApiCall && !isConfiguredApiCall && !isManagerApiCall) {
     return next(req);
   }
 

@@ -1,0 +1,67 @@
+<section class="connections-page">
+  <header class="page-header">
+    <div>
+      <h2>SPS-Verbindungen</h2>
+      <p>PLCConnection-Ressourcen in Kubernetes verwalten. Aktiv bedeutet gewünschte Verbindung, nicht bestätigte Erreichbarkeit.</p>
+    </div>
+    <div class="toolbar">
+      <button type="button" class="secondary" (click)="reload()" [disabled]="loading() || saving()">Aktualisieren</button>
+      <button type="button" (click)="create()" [disabled]="saving()">+ Neue Verbindung</button>
+    </div>
+  </header>
+
+  @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+  @if (message()) { <p class="notice success" role="status">{{ message() }}</p> }
+
+  @if (loading()) { <p>Verbindungen werden geladen …</p> }
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>SPS-Adresse</th><th>Tags</th><th>Gewünscht</th><th>Aktionen</th></tr></thead>
+      <tbody>
+        @for (connection of connections(); track connection.name) {
+          <tr>
+            <td><strong>{{ connection.name }}</strong><small>{{ connection.source }}</small></td>
+            <td class="address">{{ connection.connectionString }}</td>
+            <td>{{ connection.tags.length }}</td>
+            <td><span [class.enabled]="connection.active" class="state">{{ connection.active ? 'Aktiv' : 'Inaktiv' }}</span></td>
+            <td class="actions">
+              <button type="button" class="secondary" (click)="edit(connection)" [disabled]="saving()">Bearbeiten</button>
+              <button type="button" class="secondary" (click)="toggleActive(connection)" [disabled]="saving()">{{ connection.active ? 'Deaktivieren' : 'Aktivieren' }}</button>
+              <button type="button" class="danger" (click)="remove(connection)" [disabled]="saving()">Löschen</button>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5">Noch keine PLCConnections gefunden.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (editing()) {
+    <form class="editor" (ngSubmit)="save()" #connectionForm="ngForm">
+      <h3>{{ isNew() ? 'Neue SPS-Verbindung' : 'SPS-Verbindung bearbeiten' }}</h3>
+      <div class="form-grid">
+        <label>Name <input name="name" [(ngModel)]="draft.name" [readonly]="!isNew()" required pattern="[a-z0-9]([-a-z0-9]*[a-z0-9])?" maxlength="63"></label>
+        <label>Quelle <input name="source" [(ngModel)]="draft.source" required></label>
+        <label class="wide">PLC4X-Verbindungsadresse <input name="connectionString" [(ngModel)]="draft.connectionString" required placeholder="s7://192.168.10.50?controller-type=S7_1500"></label>
+        <label>Poll-Intervall <input name="pollInterval" [(ngModel)]="draft.pollInterval" required placeholder="1s"></label>
+        <label>Read-Timeout <input name="readTimeout" [(ngModel)]="draft.readTimeout" required placeholder="5s"></label>
+        <label class="wide">Vector-URL <input name="vectorURL" [(ngModel)]="draft.vectorURL" required></label>
+        <label class="checkbox"><input type="checkbox" name="active" [(ngModel)]="draft.active"> SPS-Verbindung aktivieren</label>
+      </div>
+      <div class="tags-header"><h4>Tags</h4><button type="button" class="secondary" (click)="addTag()">+ Tag</button></div>
+      @for (tag of draft.tags; track trackTag($index, tag); let i = $index) {
+        <div class="tag-row">
+          <label>Tag-Name <input [name]="'tagName' + i" [(ngModel)]="tag.name" required></label>
+          <label>SPS-Adresse <input [name]="'tagAddress' + i" [(ngModel)]="tag.address" required placeholder="%DB90.DBW0:INT"></label>
+          <label>Java-Typ <input [name]="'tagType' + i" [(ngModel)]="tag.javaDataType" placeholder="Integer"></label>
+          <button type="button" class="danger" (click)="removeTag(i)" aria-label="Tag entfernen">×</button>
+        </div>
+      }
+      <div class="toolbar">
+        <button type="button" class="secondary" (click)="cancel()">Abbrechen</button>
+        <button type="submit" [disabled]="connectionForm.invalid || saving()">{{ saving() ? 'Speichern …' : 'Speichern' }}</button>
+      </div>
+    </form>
+  }
+</section>

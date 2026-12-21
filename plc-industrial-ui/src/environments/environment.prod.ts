@@ -1,5 +1,6 @@
 export const environment = {
   production: true,
+  connectionManagerBasePath: 'https://plc-api-quarkus.lab.harald-hiergeist.de',
   apiBasePath: 'https://plc-query-quarkus.lab.harald-hiergeist.de',
   keycloak: {
     url: 'https://keycloak.lab.harald-hiergeist.de',
