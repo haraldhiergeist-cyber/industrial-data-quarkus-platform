@@ -4,7 +4,6 @@ import { RouterModule } from '@angular/router';
 import { MenuItem } from 'primeng/api';
 import { AppMenuitem } from './app.menuitem';
 import { TranslationService } from '@/app/core/i18n/translation.service';
-import { AuthService } from '@/app/core/auth/auth.service';
 
 
 
@@ -26,12 +25,10 @@ export class AppMenu {
     model: MenuItem[] = [];
 
     private readonly translationService = inject(TranslationService);
-    private readonly auth = inject(AuthService);
 
     constructor() {
         effect(() => {
             this.translationService.currentLanguage();
-            this.auth.authenticated();
             this.buildMenu();
         });
     }
@@ -51,11 +48,11 @@ export class AppMenu {
                         icon: 'pi pi-fw pi-chart-line',
                         routerLink: ['/measurements']
                     },
-                    ...(this.auth.hasRole('admin') ? [{
+                    {
                         label: this.translationService.translate('menu.connections'),
                         icon: 'pi pi-fw pi-sitemap',
                         routerLink: ['/connections']
-                    }] : [])
+                    }
                 ]
             }
         ];

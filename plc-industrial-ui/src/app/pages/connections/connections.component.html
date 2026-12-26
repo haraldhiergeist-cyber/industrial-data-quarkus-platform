@@ -6,10 +6,15 @@
     </div>
     <div class="toolbar">
       <button type="button" class="secondary" (click)="reload()" [disabled]="loading() || saving()">Aktualisieren</button>
-      <button type="button" (click)="create()" [disabled]="saving()">+ Neue Verbindung</button>
+      @if (canWrite()) {
+        <button type="button" (click)="create()" [disabled]="saving()">+ Neue Verbindung</button>
+      }
     </div>
   </header>
 
+  @if (!canWrite()) {
+    <p class="notice" role="status">Die Verbindungen sind öffentlich lesbar. Änderungen erfordern einen autorisierten Zugang mit der Rolle <code>plc-connections-write</code>.</p>
+  }
   @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
   @if (message()) { <p class="notice success" role="status">{{ message() }}</p> }
 
@@ -25,9 +30,13 @@
             <td>{{ connection.tags.length }}</td>
             <td><span [class.enabled]="connection.active" class="state">{{ connection.active ? 'Aktiv' : 'Inaktiv' }}</span></td>
             <td class="actions">
-              <button type="button" class="secondary" (click)="edit(connection)" [disabled]="saving()">Bearbeiten</button>
-              <button type="button" class="secondary" (click)="toggleActive(connection)" [disabled]="saving()">{{ connection.active ? 'Deaktivieren' : 'Aktivieren' }}</button>
-              <button type="button" class="danger" (click)="remove(connection)" [disabled]="saving()">Löschen</button>
+              @if (canWrite()) {
+                <button type="button" class="secondary" (click)="edit(connection)" [disabled]="saving()">Bearbeiten</button>
+                <button type="button" class="secondary" (click)="toggleActive(connection)" [disabled]="saving()">{{ connection.active ? 'Deaktivieren' : 'Aktivieren' }}</button>
+                <button type="button" class="danger" (click)="remove(connection)" [disabled]="saving()">Löschen</button>
+              } @else {
+                <span>Nur Lesen</span>
+              }
             </td>
           </tr>
         } @empty {

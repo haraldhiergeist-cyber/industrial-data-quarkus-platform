@@ -1,8 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { ConnectionApiService } from './connection-api.service';
+import { AuthService } from '@/app/core/auth/auth.service';
 import { PlcConnection, PlcTag, emptyConnection } from './connection.models';
 
 @Component({
@@ -14,6 +15,11 @@ import { PlcConnection, PlcTag, emptyConnection } from './connection.models';
 })
 export class ConnectionsComponent implements OnInit {
   private readonly api = inject(ConnectionApiService);
+  private readonly auth = inject(AuthService);
+  // Public browsing remains available. The API independently enforces the write role.
+  readonly canWrite = computed(() =>
+    this.auth.authenticated() && this.auth.hasRole('plc-connections-write')
+  );
   readonly connections = signal<PlcConnection[]>([]);
   readonly loading = signal(false);
   readonly saving = signal(false);
@@ -40,6 +46,7 @@ export class ConnectionsComponent implements OnInit {
   }
 
   create(): void {
+    if (!this.canWrite()) return;
     this.draft = emptyConnection();
     this.isNew.set(true);
     this.editing.set(true);
@@ -48,6 +55,7 @@ export class ConnectionsComponent implements OnInit {
   }
 
   edit(connection: PlcConnection): void {
+    if (!this.canWrite()) return;
     this.draft = structuredClone(connection);
     this.isNew.set(false);
     this.editing.set(true);
@@ -72,6 +80,7 @@ export class ConnectionsComponent implements OnInit {
   }
 
   async save(): Promise<void> {
+    if (!this.canWrite()) return;
     if (this.saving()) return;
     this.saving.set(true);
     this.error.set('');
@@ -91,6 +100,7 @@ export class ConnectionsComponent implements OnInit {
   }
 
   async toggleActive(connection: PlcConnection): Promise<void> {
+    if (!this.canWrite()) return;
     const next = !connection.active;
     if (next && !confirm('SPS-Verbindung ' + connection.name + ' wirklich aktivieren?')) {
       return;
@@ -110,6 +120,7 @@ export class ConnectionsComponent implements OnInit {
   }
 
   async remove(connection: PlcConnection): Promise<void> {
+    if (!this.canWrite()) return;
     if (!confirm('PLCConnection ' + connection.name + ' wirklich löschen? Der Operator entfernt ihre Collector-Ressourcen.')) {
       return;
     }
@@ -131,7 +142,7 @@ export class ConnectionsComponent implements OnInit {
     if (typeof error === 'object' && error && 'status' in error) {
       const status = (error as { status: number }).status;
       if (status === 409) return 'Konflikt: Die Verbindung wurde zwischenzeitlich geändert. Bitte neu laden.';
-      if (status === 401 || status === 403) return 'Keine Berechtigung. Der Connection Manager erfordert die Keycloak-Rolle admin.';
+      if (status === 401 || status === 403) return 'Keine Berechtigung. Änderungen erfordern die Rolle plc-connections-write.';
       return 'Connection Manager nicht erreichbar oder Fehler (HTTP ' + status + ').';
     }
     return 'Unbekannter Fehler beim Aufruf des Connection Managers.';

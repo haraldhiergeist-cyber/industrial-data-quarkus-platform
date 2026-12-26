@@ -44,7 +44,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     return next(req);
   }
 
-  if (isPublicApiEndpoint(req.url)) {
+  if ((isManagerApiCall && req.method === 'GET') || isPublicApiEndpoint(req.url)) {
     return next(req);
   }
 

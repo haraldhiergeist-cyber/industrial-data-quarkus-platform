@@ -1,7 +1,6 @@
 import { Routes } from '@angular/router';
 import { DashboardComponent } from './dashboard/dashboard.component';
 import { authGuard } from '@/app/core/auth/auth.guard';
-import { adminGuard } from '@/app/core/auth/admin.guard';
 
 export default [
   { path: '', component: DashboardComponent },
@@ -25,7 +24,6 @@ export default [
 
   {
     path: 'connections',
-    canActivate: [adminGuard],
     loadComponent: () =>
       import('./connections/connections.component').then(
         m => m.ConnectionsComponent
