@@ -10,7 +10,8 @@
   "menu": {
     "home": "Home",
     "dashboard": "Dashboard",
-    "measurements": "Measurements"
+    "measurements": "Measurements",
+    "connections": "PLC Connections"
   },
   "dashboard": {
     "title": "PLC Industrial Dashboard",

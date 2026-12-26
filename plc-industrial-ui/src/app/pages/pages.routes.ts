@@ -22,5 +22,13 @@ export default [
       )
   },
 
+  {
+    path: 'connections',
+    loadComponent: () =>
+      import('./connections/connections.component').then(
+        m => m.ConnectionsComponent
+      )
+  },
+
   { path: '**', redirectTo: '/notfound' }
 ] as Routes;

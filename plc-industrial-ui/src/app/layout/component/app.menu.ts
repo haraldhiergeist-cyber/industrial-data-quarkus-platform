@@ -47,6 +47,11 @@ export class AppMenu {
                         label: this.translationService.translate('menu.measurements'),
                         icon: 'pi pi-fw pi-chart-line',
                         routerLink: ['/measurements']
+                    },
+                    {
+                        label: this.translationService.translate('menu.connections'),
+                        icon: 'pi pi-fw pi-sitemap',
+                        routerLink: ['/connections']
                     }
                 ]
             }
