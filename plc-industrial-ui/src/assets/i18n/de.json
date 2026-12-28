@@ -13,6 +13,66 @@
     "measurements": "Messwerte",
     "connections": "SPS-Verbindungen"
   },
+  "connections": {
+    "title": "SPS-Verbindungen",
+    "description": "Hier verwalten Sie PLCConnection-Ressourcen in Kubernetes. „Aktiv“ bezeichnet den gewünschten Zustand. Ob die SPS erreichbar ist, wird hier nicht geprüft.",
+    "actions": {
+      "refresh": "Aktualisieren",
+      "create": "+ Neue Verbindung",
+      "title": "Aktionen",
+      "edit": "Bearbeiten",
+      "delete": "Löschen",
+      "addTag": "+ Tag hinzufügen",
+      "cancel": "Abbrechen",
+      "removeTag": "Tag entfernen",
+      "deactivate": "Deaktivieren",
+      "activate": "Aktivieren",
+      "saving": "Speichern …",
+      "save": "Speichern"
+    },
+    "access": "Die Verbindungen sind öffentlich lesbar. Änderungen erfordern die Rolle",
+    "loading": "Verbindungen werden geladen …",
+    "fields": {
+      "tagName": "Tag-Name",
+      "name": "Name",
+      "address": "SPS-Adresse",
+      "tags": "Tags",
+      "source": "Quelle",
+      "connectionString": "PLC4X-Verbindungsadresse",
+      "pollInterval": "Abfrageintervall",
+      "readTimeout": "Zeitlimit für Lesevorgänge",
+      "vectorUrl": "Vector-URL",
+      "active": "SPS-Verbindung aktivieren",
+      "javaType": "Java-Typ"
+    },
+    "desiredState": "Gewünschter Zustand",
+    "readOnly": "Nur lesen",
+    "empty": "Keine SPS-Verbindungen gefunden.",
+    "status": {
+      "active": "Aktiv",
+      "inactive": "Inaktiv"
+    },
+    "form": {
+      "create": "Neue SPS-Verbindung",
+      "edit": "SPS-Verbindung bearbeiten"
+    },
+    "confirm": {
+      "activate": "SPS-Verbindung {name} wirklich aktivieren?",
+      "delete": "SPS-Verbindung {name} wirklich löschen? Der Operator entfernt die zugehörigen Collector-Ressourcen."
+    },
+    "success": {
+      "saved": "Verbindung {name} gespeichert.",
+      "activated": "Verbindung {name} aktiviert.",
+      "deactivated": "Verbindung {name} deaktiviert.",
+      "deleted": "Verbindung {name} gelöscht."
+    },
+    "errors": {
+      "conflict": "Die Verbindung wurde zwischenzeitlich geändert (HTTP {status}). Bitte laden Sie die Liste neu.",
+      "forbidden": "Keine Berechtigung (HTTP {status}). Änderungen erfordern die Rolle plc-connections-write.",
+      "http": "Der Connection Manager ist nicht erreichbar oder hat einen Fehler gemeldet (HTTP {status}).",
+      "unknown": "Unbekannter Fehler beim Aufruf des Connection Managers."
+    }
+  },
   "dashboard": {
     "title": "PLC Industrial Dashboard",
     "subtitle": "Live-Daten aus dem plc-query-service",

@@ -13,6 +13,66 @@
     "measurements": "Measurements",
     "connections": "PLC Connections"
   },
+  "connections": {
+    "title": "PLC connections",
+    "description": "Manage PLCConnection resources in Kubernetes. “Active” indicates the desired state. It does not confirm that the PLC is reachable.",
+    "actions": {
+      "refresh": "Refresh",
+      "create": "+ New connection",
+      "title": "Actions",
+      "edit": "Edit",
+      "delete": "Delete",
+      "addTag": "+ Add tag",
+      "cancel": "Cancel",
+      "removeTag": "Remove tag",
+      "deactivate": "Deactivate",
+      "activate": "Activate",
+      "saving": "Saving…",
+      "save": "Save"
+    },
+    "access": "Anyone can view connections. To make changes, you need the following role",
+    "loading": "Loading connections…",
+    "fields": {
+      "tagName": "Tag name",
+      "name": "Name",
+      "address": "PLC address",
+      "tags": "Tags",
+      "source": "Source",
+      "connectionString": "PLC4X connection string",
+      "pollInterval": "Polling interval",
+      "readTimeout": "Read timeout",
+      "vectorUrl": "Vector URL",
+      "active": "Enable PLC connection",
+      "javaType": "Java type"
+    },
+    "desiredState": "Desired state",
+    "readOnly": "Read only",
+    "empty": "No PLC connections found.",
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "form": {
+      "create": "New PLC connection",
+      "edit": "Edit PLC connection"
+    },
+    "confirm": {
+      "activate": "Activate PLC connection {name}?",
+      "delete": "Delete PLC connection {name}? The operator will remove its collector resources."
+    },
+    "success": {
+      "saved": "Connection {name} saved.",
+      "activated": "Connection {name} activated.",
+      "deactivated": "Connection {name} deactivated.",
+      "deleted": "Connection {name} deleted."
+    },
+    "errors": {
+      "conflict": "The connection has changed since you loaded it (HTTP {status}). Please reload the list.",
+      "forbidden": "Access denied (HTTP {status}). Changes require the plc-connections-write role.",
+      "http": "The Connection Manager is unreachable or returned an error (HTTP {status}).",
+      "unknown": "An unknown error occurred while contacting the Connection Manager."
+    }
+  },
   "dashboard": {
     "title": "PLC Industrial Dashboard",
     "subtitle": "Live data from plc-query-service",
