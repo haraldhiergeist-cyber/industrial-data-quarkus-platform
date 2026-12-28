@@ -4,9 +4,16 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { ConnectionApiService } from './connection-api.service';
 import { AuthService } from '@/app/core/auth/auth.service';
-import { PlcConnection, PlcTag, emptyConnection } from './connection.models';
+import { PlcConnection } from './connection.models';
 import { TranslatePipe } from '@/app/core/i18n/translate.pipe';
 import { TranslationService } from '@/app/core/i18n/translation.service';
+import { DialogModule } from 'primeng/dialog';
+import { SelectModule } from 'primeng/select';
+import { ConnectionEditor, TagRow } from './connection-editor';
+import {
+  addressError, allowedAreas, allowedTypes, controllers, integer, maxDB, Parameter,
+  parameterNames, parameters, types, validHost, validParameter
+} from './s7-config';
 
 interface ConnectionNotice {
   key: string;
@@ -17,7 +24,7 @@ interface ConnectionNotice {
 @Component({
   selector: 'app-connections',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, DialogModule, SelectModule],
   templateUrl: './connections.component.html',
   styleUrl: './connections.component.scss'
 })
@@ -36,7 +43,100 @@ export class ConnectionsComponent implements OnInit {
   readonly message = signal<ConnectionNotice | null>(null);
   readonly editing = signal(false);
   readonly isNew = signal(false);
-  draft: PlcConnection = emptyConnection();
+  editor = new ConnectionEditor();
+  readonly controllers = controllers;
+  readonly remoteParameters = ['cotp.remote-rack', 'cotp.remote-slot'] as const;
+  readonly parameterNames = parameterNames.filter(key => !key.startsWith('cotp.remote-'));
+  readonly parameters = parameters;
+  readonly types = types;
+  readonly validHost = validHost;
+  readonly validParameter = validParameter;
+  readonly integer = integer;
+  readonly bitOptions = ['0', '1', '2', '3', '4', '5', '6', '7'];
+  readonly maxDB = maxDB;
+  readonly addressError = addressError;
+
+  tagSearch = '';
+  tagPage = 0;
+  readonly pageSize = 10;
+  tagDialog: {
+    original: TagRow | null;
+    row: TagRow;
+    areas: string[];
+    dataTypes: string[];
+  } | null = null;
+
+  get matchingTags(): TagRow[] {
+    const query = this.tagSearch.trim().toLowerCase();
+    if (!query) return this.editor.rows;
+    return this.editor.rows.filter(row => row.tag.name.toLowerCase().includes(query)
+      || (this.editor.address(row) ?? '').toLowerCase().includes(query));
+  }
+
+  filterTags(query: string): void {
+    this.tagSearch = query;
+    this.tagPage = 0;
+  }
+
+  openTag(original: TagRow | null = null): void {
+    if (!this.canWrite() || !this.editing() || this.saving() || this.tagDialog) return;
+    if (original ? !this.editor.rows.includes(original) : !this.editor.config) return;
+    const config = this.editor.config;
+    this.tagDialog = {
+      original,
+      row: original ? structuredClone(original) : this.editor.newTag(),
+      areas: config ? [...allowedAreas(config.controller)] : [],
+      dataTypes: config ? allowedTypes(config.controller) : []
+    };
+  }
+
+  get tagValid(): boolean {
+    if (!this.tagDialog) return false;
+    const { row, original } = this.tagDialog;
+    return this.editor.tagNameValid(row, original) && !row.malformed && !!this.editor.address(row)?.trim();
+  }
+
+  applyTag(): void {
+    if (!this.canWrite() || !this.editing() || this.saving() || !this.tagDialog || !this.tagValid) return;
+    const { row, original } = this.tagDialog;
+    const rows = this.editor.rows;
+    if (original) {
+      const index = rows.indexOf(original);
+      if (index < 0) return;
+      rows[index] = row;
+    } else {
+      rows.push(row);
+    }
+    this.tagDialog = null;
+    // Keep the affected row visible even if the new name or address no longer matches.
+    if (!this.matchingTags.includes(row)) this.filterTags('');
+    this.tagPage = Math.floor(this.matchingTags.indexOf(row) / this.pageSize);
+  }
+
+  deleteTag(row: TagRow): void {
+    if (!this.canWrite() || !this.editing() || this.saving() || this.tagDialog) return;
+    const index = this.editor.rows.indexOf(row);
+    if (index < 0 || !confirm(this.translateNotice({ key: 'connections.tagTable.confirmDelete', name: row.tag.name }))) return;
+    this.editor.rows.splice(index, 1);
+    if (this.tagPage && this.tagPage * this.pageSize >= this.matchingTags.length) this.tagPage--;
+  }
+
+  setRemote(key: Parameter, value: string): void {
+    if (!this.editor.config) return;
+    if (value === '') this.removeParameter(key);
+    else this.editor.config.options[key] = value;
+  }
+
+  addParameter(select: HTMLSelectElement): void {
+    const key = select.value as Parameter;
+    const config = this.editor.config;
+    if (config && parameterNames.includes(key)) config.options[key] = '';
+    select.value = '';
+  }
+
+  removeParameter(key: Parameter): void {
+    if (this.editor.config) delete this.editor.config.options[key];
+  }
 
   ngOnInit(): void {
     void this.reload();
@@ -56,7 +156,9 @@ export class ConnectionsComponent implements OnInit {
 
   create(): void {
     if (!this.canWrite()) return;
-    this.draft = emptyConnection();
+    this.tagDialog = null;
+    this.filterTags('');
+    this.editor = new ConnectionEditor();
     this.isNew.set(true);
     this.editing.set(true);
     this.error.set(null);
@@ -65,7 +167,9 @@ export class ConnectionsComponent implements OnInit {
 
   edit(connection: PlcConnection): void {
     if (!this.canWrite()) return;
-    this.draft = structuredClone(connection);
+    this.tagDialog = null;
+    this.filterTags('');
+    this.editor = new ConnectionEditor(connection);
     this.isNew.set(false);
     this.editing.set(true);
     this.error.set(null);
@@ -73,31 +177,22 @@ export class ConnectionsComponent implements OnInit {
   }
 
   cancel(): void {
+    this.tagDialog = null;
     this.editing.set(false);
-  }
-
-  addTag(): void {
-    this.draft.tags.push({ name: '', address: '', javaDataType: '' });
-  }
-
-  removeTag(index: number): void {
-    this.draft.tags.splice(index, 1);
-  }
-
-  trackTag(index: number, _tag: PlcTag): number {
-    return index;
   }
 
   async save(): Promise<void> {
     if (!this.canWrite()) return;
-    if (this.saving()) return;
+    if (this.saving() || this.tagDialog) return;
+    const payload = this.editor.payload();
+    if (!payload) return;
     this.saving.set(true);
     this.error.set(null);
     this.message.set(null);
     try {
       const current = this.isNew()
-        ? await firstValueFrom(this.api.create(this.draft))
-        : await firstValueFrom(this.api.update(this.draft));
+        ? await firstValueFrom(this.api.create(payload))
+        : await firstValueFrom(this.api.update(payload));
       this.editing.set(false);
       this.message.set({ key: 'connections.success.saved', name: current.name });
       await this.reload();

@@ -49,28 +49,274 @@
   @if (editing()) {
     <form class="editor" (ngSubmit)="save()" #connectionForm="ngForm">
       <h3>{{ (isNew() ? 'connections.form.create' : 'connections.form.edit') | translate }}</h3>
+      @let draft = editor.draft;
       <div class="form-grid">
-        <label>{{ 'connections.fields.name' | translate }} <input name="name" [(ngModel)]="draft.name" [readonly]="!isNew()" required pattern="[a-z0-9]([-a-z0-9]*[a-z0-9])?" maxlength="63"></label>
-        <label>{{ 'connections.fields.source' | translate }} <input name="source" [(ngModel)]="draft.source" required></label>
-        <label class="wide">{{ 'connections.fields.connectionString' | translate }} <input name="connectionString" [(ngModel)]="draft.connectionString" required placeholder="s7://192.168.10.50?controller-type=S7_1500"></label>
-        <label>{{ 'connections.fields.pollInterval' | translate }} <input name="pollInterval" [(ngModel)]="draft.pollInterval" required placeholder="1s"></label>
-        <label>{{ 'connections.fields.readTimeout' | translate }} <input name="readTimeout" [(ngModel)]="draft.readTimeout" required placeholder="5s"></label>
-        <label class="wide">{{ 'connections.fields.vectorUrl' | translate }} <input name="vectorURL" [(ngModel)]="draft.vectorURL" required></label>
-        <label class="checkbox"><input type="checkbox" name="active" [(ngModel)]="draft.active"> {{ 'connections.fields.active' | translate }}</label>
+        <label>{{ 'connections.fields.name' | translate }}
+          <input name="name" [(ngModel)]="draft.name" [readonly]="!isNew()" required maxlength="63">
+          <small>{{ 'connections.invalid.name' | translate }}</small>
+        </label>
+        <label>{{ 'connections.fields.source' | translate }}
+          <input name="source" [(ngModel)]="draft.source" required>
+          <small>{{ 'connections.help.source' | translate }}</small>
+        </label>
       </div>
-      <div class="tags-header"><h4>{{ 'connections.fields.tags' | translate }}</h4><button type="button" class="secondary" (click)="addTag()">{{ 'connections.actions.addTag' | translate }}</button></div>
-      @for (tag of draft.tags; track trackTag($index, tag); let i = $index) {
-        <div class="tag-row">
-          <label>{{ 'connections.fields.tagName' | translate }} <input [name]="'tagName' + i" [(ngModel)]="tag.name" required></label>
-          <label>{{ 'connections.fields.address' | translate }} <input [name]="'tagAddress' + i" [(ngModel)]="tag.address" required placeholder="%DB90.DBW0:INT"></label>
-          <label>{{ 'connections.fields.javaType' | translate }} <input [name]="'tagType' + i" [(ngModel)]="tag.javaDataType" placeholder="Integer"></label>
-          <button type="button" class="danger" (click)="removeTag(i)" [attr.aria-label]="'connections.actions.removeTag' | translate">×</button>
+
+      <fieldset>
+        <legend>{{ 'connections.setup.endpoint' | translate }}</legend>
+        <div class="form-grid">
+          <label>{{ 'connections.setup.protocol' | translate }}
+            <select [disabled]="!isNew()">
+              @if (editor.config) {
+                <option value="s7">Siemens S7</option>
+                @for (protocol of ['modbus-tcp', 'eip', 'logix']; track protocol) {
+                  <option disabled>{{ protocol }} · {{ 'connections.readOnly' | translate }}</option>
+                }
+              } @else {
+                <option>{{ editor.protocol }}</option>
+              }
+            </select>
+            <small>{{ 'connections.help.protocol' | translate }}</small>
+          </label>
+          @if (editor.config; as config) {
+            <label>{{ 'connections.setup.controller' | translate }}
+              <select name="controller" [(ngModel)]="config.controller" (ngModelChange)="filterTags('')" [disabled]="editor.locked">
+                @for (c of controllers; track c) {
+                  <option [value]="c">{{ c === 'ANY' ? ('connections.setup.auto' | translate) : c }}</option>
+                }
+              </select>
+              <small>{{ 'connections.help.controller' | translate }}</small>
+              @if (config.controller === 'S7_200') {
+                <small>{{ 'connections.help.tsap' | translate }}</small>
+              }
+            </label>
+            <label>{{ 'connections.setup.host' | translate }}
+              <input name="host" [(ngModel)]="config.host" required placeholder="192.0.2.10">
+              <small [class.invalid]="!validHost(config.host)">{{ 'connections.help.host' | translate }}</small>
+            </label>
+            <label>{{ 'connections.setup.port' | translate }}
+              <input name="port" inputmode="numeric" [(ngModel)]="config.port" placeholder="102">
+              <small [class.invalid]="config.port && !integer(config.port, 1, 65535)">{{ 'connections.help.port' | translate }}</small>
+            </label>
+            @for (key of remoteParameters; track key) {
+              <label>{{ (key === 'cotp.remote-rack' ? 'connections.setup.rack' : 'connections.setup.slot') | translate }}
+                <input [name]="key" inputmode="numeric" [ngModel]="config.options[key] ?? ''"
+                  (ngModelChange)="setRemote(key, $event)" placeholder="0">
+                <small [class.invalid]="config.options[key] !== undefined && !validParameter(key, config.options[key])">
+                  {{ key }} · {{ 'connections.help.integer' | translate }} 0–15
+                </small>
+              </label>
+            }
+            @for (key of parameterNames; track key) {
+              @if (config.options[key] !== undefined) {
+                <div>
+                  <label>{{ key }}
+                    <input [name]="key" inputmode="numeric" [(ngModel)]="config.options[key]" required>
+                    <small [class.invalid]="!validParameter(key, config.options[key])">
+                      {{ 'connections.help.integer' | translate }} {{ parameters[key][0] }}–{{ parameters[key][1] }}
+                    </small>
+                  </label>
+                  <button type="button" class="secondary" (click)="removeParameter(key)">{{ 'connections.setup.remove' | translate }}</button>
+                </div>
+              }
+            }
+            <label class="wide">{{ 'connections.setup.add' | translate }}
+              <select #options (change)="addParameter(options)">
+                <option value="">{{ 'connections.setup.choose' | translate }}</option>
+                @for (key of parameterNames; track key) {
+                  @if (config.options[key] === undefined) { <option [value]="key">{{ key }}</option> }
+                }
+              </select>
+              <small>{{ 'connections.help.options' | translate }}</small>
+            </label>
+            @if (config.unknown.length) {
+              <p class="notice wide">{{ 'connections.help.unknown' | translate }} <code>{{ config.unknown.join('&') }}</code></p>
+            }
+          } @else {
+            <p class="notice wide">{{ 'connections.help.fallback' | translate }}</p>
+          }
+          <label class="wide">{{ 'connections.fields.connectionString' | translate }}
+            <output>{{ editor.preview || '—' }}</output>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>{{ 'connections.setup.collection' | translate }}</legend>
+        <div class="form-grid">
+          <label>{{ 'connections.fields.pollInterval' | translate }}
+            <input name="pollInterval" [(ngModel)]="draft.pollInterval" required placeholder="1s">
+            <small>{{ 'connections.invalid.poll' | translate }}</small>
+          </label>
+          <label>{{ 'connections.fields.readTimeout' | translate }}
+            <input name="readTimeout" [(ngModel)]="draft.readTimeout" required placeholder="5s">
+            <small>{{ 'connections.invalid.timeout' | translate }}</small>
+          </label>
+          <label class="wide">{{ 'connections.fields.vectorUrl' | translate }}
+            <input name="vectorURL" [(ngModel)]="draft.vectorURL" required>
+            <small>{{ 'connections.invalid.vector' | translate }}</small>
+          </label>
+          <label class="checkbox wide"><input type="checkbox" name="active" [(ngModel)]="draft.active">
+            {{ 'connections.fields.active' | translate }}
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="tags-header">
+        <h4>{{ 'connections.fields.tags' | translate }} ({{ editor.rows.length }})</h4>
+        <input type="search" [placeholder]="'connections.tagTable.search' | translate"
+          [attr.aria-label]="'connections.tagTable.search' | translate"
+          [ngModel]="tagSearch" [ngModelOptions]="{standalone: true}"
+          (ngModelChange)="filterTags($event)" (keydown.enter)="$event.preventDefault()">
+        @if (editor.config && canWrite()) {
+          <button type="button" class="add-tag" (click)="openTag()" [disabled]="saving()">
+            {{ 'connections.actions.addTag' | translate }}
+          </button>
+        }
+      </div>
+      @let matches = matchingTags;
+      @let start = tagPage * pageSize;
+      @let visibleTags = matches.slice(start, start + pageSize);
+      <div class="table-wrap">
+        <table class="tag-table" [attr.aria-label]="'connections.fields.tags' | translate">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'connections.fields.name' | translate }}</th>
+              <th scope="col">{{ 'connections.fields.address' | translate }}</th>
+              <th scope="col">{{ 'connections.fields.javaType' | translate }}</th>
+              <th scope="col">{{ 'connections.actions.title' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of visibleTags; track $index) {
+              <tr>
+                <td>{{ row.tag.name }}</td>
+                <td>
+                  <code>{{ editor.address(row) || '—' }}</code>
+                  @if (row.fields; as fields) {
+                    @if (addressError(fields, editor.config!.controller); as issue) {
+                      <small class="invalid">{{ issue | translate }} · {{ fields.area }} / {{ fields.type }}</small>
+                    }
+                  } @else if (row.malformed) {
+                    <small class="invalid">{{ 'connections.invalid.malformed' | translate }}</small>
+                  } @else {
+                    <i class="pi pi-lock" role="img" [title]="'connections.readOnly' | translate" [attr.aria-label]="'connections.readOnly' | translate"></i>
+                  }
+                </td>
+                <td>
+                  {{ editor.javaType(row) || '—' }}
+                  @if (row.fields && row.tag.javaDataType && row.tag.javaDataType !== editor.javaType(row)) {
+                    <i class="pi pi-info-circle" role="img" [title]="('connections.help.mapping' | translate) + ' · ' + row.tag.javaDataType + ' → ' + editor.javaType(row)"
+                      [attr.aria-label]="('connections.help.mapping' | translate) + ' · ' + row.tag.javaDataType + ' → ' + editor.javaType(row)"></i>
+                  }
+                </td>
+                <td>
+                  @if (canWrite()) {
+                    <div class="actions">
+                      <button type="button" class="secondary" (click)="openTag(row)" [disabled]="saving()"
+                        [title]="'connections.actions.edit' | translate"
+                        [attr.aria-label]="('connections.actions.edit' | translate) + ' ' + row.tag.name">
+                        <i class="pi pi-pencil" aria-hidden="true"></i>
+                      </button>
+                      <button type="button" class="danger" (click)="deleteTag(row)" [disabled]="saving()"
+                        [title]="'connections.actions.delete' | translate"
+                        [attr.aria-label]="('connections.actions.delete' | translate) + ' ' + row.tag.name">
+                        <i class="pi pi-trash" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="4">{{ (editor.rows.length ? 'connections.tagTable.noMatch' : 'connections.invalid.empty') | translate }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (matches.length > pageSize) {
+        <div class="toolbar tag-pages">
+          <button type="button" class="secondary" [disabled]="!tagPage" (click)="tagPage = tagPage - 1">
+            {{ 'connections.tagTable.previous' | translate }}
+          </button>
+          <span aria-live="polite">{{ start + 1 }}–{{ start + visibleTags.length }} / {{ matches.length }}</span>
+          <button type="button" class="secondary" [disabled]="start + pageSize >= matches.length" (click)="tagPage = tagPage + 1">
+            {{ 'connections.tagTable.next' | translate }}
+          </button>
         </div>
       }
+      @if (editor.error; as issue) { <p class="invalid" role="alert">{{ issue | translate }}</p> }
       <div class="toolbar">
         <button type="button" class="secondary" (click)="cancel()">{{ 'connections.actions.cancel' | translate }}</button>
-        <button type="submit" [disabled]="connectionForm.invalid || saving()">{{ (saving() ? 'connections.actions.saving' : 'connections.actions.save') | translate }}</button>
+        <button type="submit" [disabled]="connectionForm.invalid || editor.error !== null || saving()">{{ (saving() ? 'connections.actions.saving' : 'connections.actions.save') | translate }}</button>
       </div>
     </form>
   }
+
+  <!-- PrimeNG releases the modal scroll lock after the leave animation (primeng#19251). -->
+  <p-dialog [visible]="tagDialog !== null" (visibleChange)="tagDialog = null" [modal]="true"
+    [header]="(tagDialog?.original ? 'connections.tagTable.edit' : 'connections.actions.addTag') | translate"
+    [closeAriaLabel]="'connections.actions.cancel' | translate"
+    [draggable]="false" [resizable]="false" [style]="{width: 'min(42rem, 94vw)'}">
+    @if (tagDialog; as dialog) {
+      @let row = dialog.row;
+      <form class="tag-dialog" (ngSubmit)="applyTag()">
+        <div class="form-grid">
+          <label class="wide">{{ 'connections.fields.tagName' | translate }}
+            <input name="tagName" [(ngModel)]="row.tag.name" required>
+            <small [class.invalid]="!editor.tagNameValid(row, dialog.original)">{{ 'connections.invalid.tag' | translate }}</small>
+          </label>
+          @if (row.fields; as a) {
+            @let controller = editor.config!.controller;
+            <div class="tag-field">
+              <label for="tag-area">{{ 'connections.setup.area' | translate }}</label>
+              <p-select inputId="tag-area" name="area" [options]="dialog.areas" [(ngModel)]="a.area" appendTo="body">
+                <ng-template #item let-area>{{ ('connections.areas.' + area) | translate }}</ng-template>
+                <ng-template #selectedItem let-area>{{ ('connections.areas.' + area) | translate }}</ng-template>
+              </p-select>
+              <small>{{ 'connections.help.area' | translate }}</small>
+            </div>
+            <div class="tag-field">
+              <label for="tag-type">{{ 'connections.setup.type' | translate }}</label>
+              <p-select inputId="tag-type" name="type" [options]="dialog.dataTypes" [(ngModel)]="a.type" appendTo="body" />
+              <small>{{ 'connections.help.type' | translate }}</small>
+            </div>
+            <div class="offsets wide">
+              @if (a.area === 'DB') {
+                <label>{{ 'connections.setup.db' | translate }}
+                  <input #db name="db" type="number" min="1" [max]="maxDB(controller)" step="1"
+                    [ngModel]="a.db" (ngModelChange)="a.db = db.value" required>
+                  <small>{{ 'connections.help.integer' | translate }} 1–{{ maxDB(controller) }}</small>
+                </label>
+              }
+              <label>{{ 'connections.setup.byte' | translate }}
+                <input #offset name="byte" type="number" min="0" [max]="65536 - types[a.type].bytes" step="1"
+                  [ngModel]="a.byte" (ngModelChange)="a.byte = offset.value" required>
+                <small>{{ 'connections.help.integer' | translate }} 0–{{ 65536 - types[a.type].bytes }}</small>
+              </label>
+              @if (a.type === 'BOOL') {
+                <div class="tag-field">
+                  <label for="tag-bit">{{ 'connections.setup.bit' | translate }}</label>
+                  <p-select inputId="tag-bit" name="bit" [options]="bitOptions" [(ngModel)]="a.bit" appendTo="body" />
+                  <small>{{ 'connections.help.bit' | translate }}</small>
+                </div>
+              }
+            </div>
+            @if (addressError(a, controller); as issue) {
+              <p class="invalid wide" role="alert">{{ issue | translate }} · {{ a.area }} / {{ a.type }} · {{ row.tag.address }}</p>
+            }
+            @if (row.tag.javaDataType && row.tag.javaDataType !== types[a.type].java) {
+              <small class="wide">{{ 'connections.help.mapping' | translate }} {{ row.tag.javaDataType }} → {{ types[a.type].java }}</small>
+            }
+          } @else {
+            <p class="notice wide" [class.invalid]="row.malformed">{{ (row.malformed ? 'connections.invalid.malformed' : 'connections.help.locked') | translate }}</p>
+          }
+          <label aria-live="polite">{{ 'connections.tagTable.address' | translate }}<output>{{ editor.address(row) || '—' }}</output></label>
+          <label>{{ 'connections.tagTable.java' | translate }}<output>{{ editor.javaType(row) || '—' }}</output></label>
+        </div>
+        <div class="toolbar">
+          <button type="button" class="secondary" (click)="tagDialog = null">{{ 'connections.actions.cancel' | translate }}</button>
+          <button type="submit" [disabled]="!canWrite() || !tagValid || saving()">{{ 'connections.tagTable.apply' | translate }}</button>
+        </div>
+      </form>
+    }
+  </p-dialog>
 </section>
