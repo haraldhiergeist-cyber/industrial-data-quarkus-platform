@@ -19,6 +19,7 @@ describe('ConnectionsComponent', () => {
 
   async function setup(write: boolean) {
     const api = {
+      create: jasmine.createSpy().and.returnValue(of(input)),
       list: jasmine.createSpy().and.returnValue(of([input])),
       update: jasmine.createSpy().and.returnValue(of(input))
     };
@@ -300,29 +301,121 @@ describe('ConnectionsComponent', () => {
     expect(api.update).not.toHaveBeenCalled();
   });
 
-  it('filters by name or address and edits in place across pages', async () => {
+  it('keeps the advanced fields collapsed and submits their original values untouched', async () => {
+    const { page, fixture, root, click, api } = await setup(true);
+    const existing = {
+      ...input, active: true, pollInterval: '230ms', readTimeout: '7s', vectorURL: 'https://other.example/collect',
+      connectionString: input.connectionString + '&cotp.remote-rack=01&cotp.remote-slot=2&pdu-size=480'
+    };
+    page.edit(existing);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(root.querySelector('#advanced-settings')?.getClientRects().length).toBe(0);
+    expect(root.querySelector('.advanced-toggle')?.getAttribute('aria-expanded')).toBe('false');
+    expect(root.querySelector('.editor > fieldset select')).toBeTruthy();
+    expect(root.querySelector('.editor > fieldset input[name=host]')).toBeTruthy();
+    await click('.editor button[type=submit]');
+    expect(api.update).toHaveBeenCalledOnceWith(existing);
+  });
+
+  it('keeps edited settings and the connection string when toggling, and resets on the next edit', async () => {
+    const { page, fixture, root, click, change, language } = await setup(true);
+    const panel = root.querySelector<HTMLElement>('#advanced-settings')!;
+    await click('.advanced-toggle');
+    expect(panel.hidden).toBeFalse();
+    await change('controller', 'S7_300');
+    await change('cotp.remote-slot', '3');
+    await change('pollInterval', '250ms');
+    const expected = { ...input, pollInterval: '250ms',
+      connectionString: 's7://plc?controller-type=S7_300&vendor=a%26b&cotp.remote-slot=3' };
+    await click('.advanced-toggle');
+    expect(panel.hidden).toBeTrue();
+    expect(page.editor.payload()).toEqual(expected);
+    language.set('en');
+    await click('.advanced-toggle');
+    expect(root.querySelector('.advanced-toggle')?.textContent).toContain('en.connections.setup.advanced');
+    expect(panel.querySelector<HTMLInputElement>('[name=pollInterval]')?.value).toBe('250ms');
+    expect(page.editor.payload()).toEqual(expected);
+    page.edit(input);
+    fixture.detectChanges();
+    expect(panel.hidden).toBeTrue();
+  });
+
+  it('reveals missing required fields on first submit and blocks invalid values', async () => {
+    const { page, fixture, root, click, change, api } = await setup(true);
+    page.create();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const panel = root.querySelector<HTMLElement>('#advanced-settings')!;
+    expect(panel.hidden).toBeTrue();
+    await change('host', 'plc.example');
+    await click('.editor button[type=submit]');
+    expect(panel.hidden).toBeFalse();
+    expect(panel.textContent).toContain('connections.invalid.name');
+    expect(api.create).not.toHaveBeenCalled();
+    await change('name', 'new-plc');
+    await change('source', 'production');
+    await change('readTimeout', '0s');
+    await click('.advanced-toggle');
+    expect(panel.hidden).toBeFalse();
+    expect(panel.querySelector('[role=alert]')?.textContent).toContain('connections.invalid.timeout');
+    await change('readTimeout', '2s');
+    await click('.advanced-toggle');
+    expect(panel.hidden).toBeTrue();
+  });
+
+  it('opens advanced settings on load for invalid timing, URLs and PLC parameters', async () => {
+    const { page, fixture, root } = await setup(true);
+    for (const invalid of [{ pollInterval: '5ms' }, { vectorURL: 'ftp://host' },
+      { connectionString: input.connectionString + '&cotp.remote-slot=16' }]) {
+      page.edit({ ...input, ...invalid });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(root.querySelector('.advanced-toggle')?.getAttribute('aria-expanded')).toBe('true');
+      expect(page.editor.payload()).toBeNull();
+    }
+  });
+
+  it('scrolls 100 rows under a sticky header, filters by name or address and preserves order', async () => {
     const { page, root, fixture, click, change } = await setup(true);
-    const tags = Array.from({length: 12}, (_, i) =>
+    const tags = Array.from({length: 100}, (_, i) =>
       ({ name: 'motor-' + i, address: '%MW' + i + ':INT', javaDataType: 'Short' }));
     page.edit({ ...input, tags });
     fixture.detectChanges();
     await fixture.whenStable();
     const rows = () => root.querySelectorAll('.tag-table tbody tr');
-    expect(rows().length).toBe(10);
-    await click('.tag-pages button:last-child');
-    expect(rows().length).toBe(2);
+    const list = root.querySelector<HTMLElement>('.tag-list')!;
+    const header = list.querySelector('th')!;
+    expect(rows().length).toBe(100);
+    expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+    expect(list.clientHeight).toBeLessThanOrEqual(rows()[0].clientHeight * 11 + header.clientHeight);
+    expect(getComputedStyle(header).position).toBe('sticky');
+    expect(list.querySelector('.add-tag, input, button[type=submit]')).toBeNull();
+    const top = header.getBoundingClientRect().top;
+    list.scrollTop = list.scrollHeight;
+    expect(list.scrollTop).toBeGreaterThan(0);
+    expect(Math.abs(header.getBoundingClientRect().top - top)).toBeLessThan(2);
     const search = root.querySelector<HTMLInputElement>('input[type=search]')!;
-    for (const query of ['MOTOR-11', 'mw11:int']) {
+    for (const query of ['MOTOR-99', 'mw99:int']) {
       search.value = query;
       search.dispatchEvent(new Event('input'));
       await fixture.whenStable();
       expect(rows().length).toBe(1);
-      expect(rows()[0].textContent).toContain('motor-11');
+      expect(rows()[0].textContent).toContain('motor-99');
+      expect(list.scrollTop).toBe(0);
+      expect(list.clientHeight).toBeLessThan(rows()[0].clientHeight * 2 + header.clientHeight);
     }
     await click('.tag-table .secondary');
     await change('tagName', 'last');
     await click('.tag-dialog button[type=submit]');
-    expect(page.editor.payload()?.tags).toEqual([...tags.slice(0, 11), { ...tags[11], name: 'last' }]);
+    expect(page.editor.payload()?.tags).toEqual([...tags.slice(0, 99), { ...tags[99], name: 'last' }]);
+    await click('.add-tag');
+    await change('tagName', 'new-tag');
+    await click('.tag-dialog button[type=submit]');
+    expect(rows().length).toBe(101);
+    expect(list.scrollTop).toBeGreaterThan(0);
+    expect(rows()[100].getBoundingClientRect().bottom).toBeLessThanOrEqual(list.getBoundingClientRect().bottom + 1);
+    expect(document.body.classList.contains('p-overflow-hidden')).toBeFalse();
   });
 
   it('preserves opaque addresses and their Java types when renaming', async () => {

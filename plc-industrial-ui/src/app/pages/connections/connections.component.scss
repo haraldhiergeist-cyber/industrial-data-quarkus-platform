@@ -25,7 +25,10 @@ label { display:flex; flex-direction:column; gap:.4rem; }
 select, input:not([type=checkbox]) { padding:.65rem; border:1px solid var(--surface-border,#bbb); border-radius:.4rem; background:var(--surface-card,#fff); color:inherit; width:100%; }
 .wide { grid-column:1 / -1; }
 .checkbox { flex-direction:row; align-items:center; }
-.tags-header { margin-top:1.5rem; }
+.advanced-toggle { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; margin-bottom:1rem; text-align:left; }
+.tags-header { margin-top:1rem; }
+.tag-list { position:relative; max-height:min(27rem,60vh); }
+.tag-table th { position:sticky; top:0; z-index:1; background:var(--p-content-background,#fff); }
 
 .editor > .toolbar { justify-content:flex-end; margin-top:1.5rem; }
 @media (max-width:750px) { .form-grid { grid-template-columns:1fr; } .wide { grid-column:auto; } }

@@ -50,17 +50,6 @@
     <form class="editor" (ngSubmit)="save()" #connectionForm="ngForm">
       <h3>{{ (isNew() ? 'connections.form.create' : 'connections.form.edit') | translate }}</h3>
       @let draft = editor.draft;
-      <div class="form-grid">
-        <label>{{ 'connections.fields.name' | translate }}
-          <input name="name" [(ngModel)]="draft.name" [readonly]="!isNew()" required maxlength="63">
-          <small>{{ 'connections.invalid.name' | translate }}</small>
-        </label>
-        <label>{{ 'connections.fields.source' | translate }}
-          <input name="source" [(ngModel)]="draft.source" required>
-          <small>{{ 'connections.help.source' | translate }}</small>
-        </label>
-      </div>
-
       <fieldset>
         <legend>{{ 'connections.setup.endpoint' | translate }}</legend>
         <div class="form-grid">
@@ -78,88 +67,117 @@
             <small>{{ 'connections.help.protocol' | translate }}</small>
           </label>
           @if (editor.config; as config) {
-            <label>{{ 'connections.setup.controller' | translate }}
-              <select name="controller" [(ngModel)]="config.controller" (ngModelChange)="filterTags('')" [disabled]="editor.locked">
-                @for (c of controllers; track c) {
-                  <option [value]="c">{{ c === 'ANY' ? ('connections.setup.auto' | translate) : c }}</option>
-                }
-              </select>
-              <small>{{ 'connections.help.controller' | translate }}</small>
-              @if (config.controller === 'S7_200') {
-                <small>{{ 'connections.help.tsap' | translate }}</small>
-              }
-            </label>
             <label>{{ 'connections.setup.host' | translate }}
               <input name="host" [(ngModel)]="config.host" required placeholder="192.0.2.10">
               <small [class.invalid]="!validHost(config.host)">{{ 'connections.help.host' | translate }}</small>
             </label>
-            <label>{{ 'connections.setup.port' | translate }}
-              <input name="port" inputmode="numeric" [(ngModel)]="config.port" placeholder="102">
-              <small [class.invalid]="config.port && !integer(config.port, 1, 65535)">{{ 'connections.help.port' | translate }}</small>
-            </label>
-            @for (key of remoteParameters; track key) {
-              <label>{{ (key === 'cotp.remote-rack' ? 'connections.setup.rack' : 'connections.setup.slot') | translate }}
-                <input [name]="key" inputmode="numeric" [ngModel]="config.options[key] ?? ''"
-                  (ngModelChange)="setRemote(key, $event)" placeholder="0">
-                <small [class.invalid]="config.options[key] !== undefined && !validParameter(key, config.options[key])">
-                  {{ key }} · {{ 'connections.help.integer' | translate }} 0–15
-                </small>
-              </label>
-            }
-            @for (key of parameterNames; track key) {
-              @if (config.options[key] !== undefined) {
-                <div>
-                  <label>{{ key }}
-                    <input [name]="key" inputmode="numeric" [(ngModel)]="config.options[key]" required>
-                    <small [class.invalid]="!validParameter(key, config.options[key])">
-                      {{ 'connections.help.integer' | translate }} {{ parameters[key][0] }}–{{ parameters[key][1] }}
-                    </small>
-                  </label>
-                  <button type="button" class="secondary" (click)="removeParameter(key)">{{ 'connections.setup.remove' | translate }}</button>
-                </div>
-              }
-            }
-            <label class="wide">{{ 'connections.setup.add' | translate }}
-              <select #options (change)="addParameter(options)">
-                <option value="">{{ 'connections.setup.choose' | translate }}</option>
-                @for (key of parameterNames; track key) {
-                  @if (config.options[key] === undefined) { <option [value]="key">{{ key }}</option> }
-                }
-              </select>
-              <small>{{ 'connections.help.options' | translate }}</small>
-            </label>
-            @if (config.unknown.length) {
-              <p class="notice wide">{{ 'connections.help.unknown' | translate }} <code>{{ config.unknown.join('&') }}</code></p>
-            }
           } @else {
-            <p class="notice wide">{{ 'connections.help.fallback' | translate }}</p>
+            <small>{{ 'connections.help.fallback' | translate }}</small>
           }
-          <label class="wide">{{ 'connections.fields.connectionString' | translate }}
-            <output>{{ editor.preview || '—' }}</output>
-          </label>
         </div>
       </fieldset>
 
-      <fieldset>
-        <legend>{{ 'connections.setup.collection' | translate }}</legend>
+      @let advancedError = editor.advancedError;
+      <button type="button" class="secondary advanced-toggle" aria-controls="advanced-settings"
+        [attr.aria-expanded]="advancedOpen()" (click)="advancedOpen.set(!advancedOpen() || !!advancedError)">
+        <i class="pi" [class.pi-chevron-down]="!advancedOpen()" [class.pi-chevron-up]="advancedOpen()" aria-hidden="true"></i>
+        {{ 'connections.setup.advanced' | translate }}
+        @if (advancedError && !advancedOpen()) { <small>{{ 'connections.setup.required' | translate }}</small> }
+      </button>
+      <div id="advanced-settings" [hidden]="!advancedOpen()">
         <div class="form-grid">
-          <label>{{ 'connections.fields.pollInterval' | translate }}
-            <input name="pollInterval" [(ngModel)]="draft.pollInterval" required placeholder="1s">
-            <small>{{ 'connections.invalid.poll' | translate }}</small>
+          <label>{{ 'connections.fields.name' | translate }}
+            <input name="name" [(ngModel)]="draft.name" [readonly]="!isNew()" required maxlength="63">
+            <small>{{ 'connections.invalid.name' | translate }}</small>
           </label>
-          <label>{{ 'connections.fields.readTimeout' | translate }}
-            <input name="readTimeout" [(ngModel)]="draft.readTimeout" required placeholder="5s">
-            <small>{{ 'connections.invalid.timeout' | translate }}</small>
-          </label>
-          <label class="wide">{{ 'connections.fields.vectorUrl' | translate }}
-            <input name="vectorURL" [(ngModel)]="draft.vectorURL" required>
-            <small>{{ 'connections.invalid.vector' | translate }}</small>
-          </label>
-          <label class="checkbox wide"><input type="checkbox" name="active" [(ngModel)]="draft.active">
-            {{ 'connections.fields.active' | translate }}
+          <label>{{ 'connections.fields.source' | translate }}
+            <input name="source" [(ngModel)]="draft.source" required>
+            <small>{{ 'connections.help.source' | translate }}</small>
           </label>
         </div>
-      </fieldset>
+
+        <fieldset>
+          <legend>{{ 'connections.fields.connectionString' | translate }}</legend>
+          <div class="form-grid">
+            @if (editor.config; as config) {
+              <label>{{ 'connections.setup.controller' | translate }}
+                <select name="controller" [(ngModel)]="config.controller" (ngModelChange)="filterTags('')" [disabled]="editor.locked">
+                  @for (c of controllers; track c) {
+                    <option [value]="c">{{ c === 'ANY' ? ('connections.setup.auto' | translate) : c }}</option>
+                  }
+                </select>
+                <small>{{ 'connections.help.controller' | translate }}</small>
+                @if (config.controller === 'S7_200') {
+                  <small>{{ 'connections.help.tsap' | translate }}</small>
+                }
+              </label>
+              <label>{{ 'connections.setup.port' | translate }}
+                <input name="port" inputmode="numeric" [(ngModel)]="config.port" placeholder="102">
+                <small [class.invalid]="config.port && !integer(config.port, 1, 65535)">{{ 'connections.help.port' | translate }}</small>
+              </label>
+              @for (key of remoteParameters; track key) {
+                <label>{{ (key === 'cotp.remote-rack' ? 'connections.setup.rack' : 'connections.setup.slot') | translate }}
+                  <input [name]="key" inputmode="numeric" [ngModel]="config.options[key] ?? ''"
+                    (ngModelChange)="setRemote(key, $event)" placeholder="0">
+                  <small [class.invalid]="config.options[key] !== undefined && !validParameter(key, config.options[key])">
+                    {{ key }} · {{ 'connections.help.integer' | translate }} 0–15
+                  </small>
+                </label>
+              }
+              @for (key of parameterNames; track key) {
+                @if (config.options[key] !== undefined) {
+                  <div>
+                    <label>{{ key }}
+                      <input [name]="key" inputmode="numeric" [(ngModel)]="config.options[key]" required>
+                      <small [class.invalid]="!validParameter(key, config.options[key])">
+                        {{ 'connections.help.integer' | translate }} {{ parameters[key][0] }}–{{ parameters[key][1] }}
+                      </small>
+                    </label>
+                    <button type="button" class="secondary" (click)="removeParameter(key)">{{ 'connections.setup.remove' | translate }}</button>
+                  </div>
+                }
+              }
+              <label class="wide">{{ 'connections.setup.add' | translate }}
+                <select #options (change)="addParameter(options)">
+                  <option value="">{{ 'connections.setup.choose' | translate }}</option>
+                  @for (key of parameterNames; track key) {
+                    @if (config.options[key] === undefined) { <option [value]="key">{{ key }}</option> }
+                  }
+                </select>
+                <small>{{ 'connections.help.options' | translate }}</small>
+              </label>
+              @if (config.unknown.length) {
+                <p class="notice wide">{{ 'connections.help.unknown' | translate }} <code>{{ config.unknown.join('&') }}</code></p>
+              }
+            }
+            <label class="wide">{{ 'connections.fields.connectionString' | translate }}
+              <output>{{ editor.preview || '—' }}</output>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>{{ 'connections.setup.collection' | translate }}</legend>
+          <div class="form-grid">
+            <label>{{ 'connections.fields.pollInterval' | translate }}
+              <input name="pollInterval" [(ngModel)]="draft.pollInterval" required placeholder="1s">
+              <small>{{ 'connections.invalid.poll' | translate }}</small>
+            </label>
+            <label>{{ 'connections.fields.readTimeout' | translate }}
+              <input name="readTimeout" [(ngModel)]="draft.readTimeout" required placeholder="5s">
+              <small>{{ 'connections.invalid.timeout' | translate }}</small>
+            </label>
+            <label class="wide">{{ 'connections.fields.vectorUrl' | translate }}
+              <input name="vectorURL" [(ngModel)]="draft.vectorURL" required>
+              <small>{{ 'connections.invalid.vector' | translate }}</small>
+            </label>
+            <label class="checkbox wide"><input type="checkbox" name="active" [(ngModel)]="draft.active">
+              {{ 'connections.fields.active' | translate }}
+            </label>
+          </div>
+        </fieldset>
+        @if (advancedError) { <p class="invalid" role="alert">{{ advancedError | translate }}</p> }
+      </div>
 
       <div class="tags-header">
         <h4>{{ 'connections.fields.tags' | translate }} ({{ editor.rows.length }})</h4>
@@ -173,10 +191,8 @@
           </button>
         }
       </div>
-      @let matches = matchingTags;
-      @let start = tagPage * pageSize;
-      @let visibleTags = matches.slice(start, start + pageSize);
-      <div class="table-wrap">
+      <div #tagList class="table-wrap tag-list" tabindex="0" role="region"
+        [attr.aria-label]="'connections.fields.tags' | translate">
         <table class="tag-table" [attr.aria-label]="'connections.fields.tags' | translate">
           <thead>
             <tr>
@@ -187,7 +203,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (row of visibleTags; track $index) {
+            @for (row of matchingTags; track $index) {
               <tr>
                 <td>{{ row.tag.name }}</td>
                 <td>
@@ -232,21 +248,12 @@
           </tbody>
         </table>
       </div>
-      @if (matches.length > pageSize) {
-        <div class="toolbar tag-pages">
-          <button type="button" class="secondary" [disabled]="!tagPage" (click)="tagPage = tagPage - 1">
-            {{ 'connections.tagTable.previous' | translate }}
-          </button>
-          <span aria-live="polite">{{ start + 1 }}–{{ start + visibleTags.length }} / {{ matches.length }}</span>
-          <button type="button" class="secondary" [disabled]="start + pageSize >= matches.length" (click)="tagPage = tagPage + 1">
-            {{ 'connections.tagTable.next' | translate }}
-          </button>
-        </div>
-      }
-      @if (editor.error; as issue) { <p class="invalid" role="alert">{{ issue | translate }}</p> }
+      @let issue = editor.error;
+      @let revealRequiredFields = !advancedOpen() && !!advancedError;
+      @if (issue && !advancedError) { <p class="invalid" role="alert">{{ issue | translate }}</p> }
       <div class="toolbar">
         <button type="button" class="secondary" (click)="cancel()">{{ 'connections.actions.cancel' | translate }}</button>
-        <button type="submit" [disabled]="connectionForm.invalid || editor.error !== null || saving()">{{ (saving() ? 'connections.actions.saving' : 'connections.actions.save') | translate }}</button>
+        <button type="submit" [disabled]="saving() || (!revealRequiredFields && (connectionForm.invalid || issue !== null))">{{ (saving() ? 'connections.actions.saving' : 'connections.actions.save') | translate }}</button>
       </div>
     </form>
   }

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { ConnectionApiService } from './connection-api.service';
@@ -57,8 +57,9 @@ export class ConnectionsComponent implements OnInit {
   readonly addressError = addressError;
 
   tagSearch = '';
-  tagPage = 0;
-  readonly pageSize = 10;
+  readonly advancedOpen = signal(false);
+  private readonly injector = inject(Injector);
+  private readonly tagList = viewChild<ElementRef<HTMLElement>>('tagList');
   tagDialog: {
     original: TagRow | null;
     row: TagRow;
@@ -75,7 +76,8 @@ export class ConnectionsComponent implements OnInit {
 
   filterTags(query: string): void {
     this.tagSearch = query;
-    this.tagPage = 0;
+    const list = this.tagList()?.nativeElement;
+    if (list) list.scrollTop = 0;
   }
 
   openTag(original: TagRow | null = null): void {
@@ -109,8 +111,16 @@ export class ConnectionsComponent implements OnInit {
     }
     this.tagDialog = null;
     // Keep the affected row visible even if the new name or address no longer matches.
-    if (!this.matchingTags.includes(row)) this.filterTags('');
-    this.tagPage = Math.floor(this.matchingTags.indexOf(row) / this.pageSize);
+    const resetFilter = !this.matchingTags.includes(row);
+    if (resetFilter) this.filterTags('');
+    if (!original || resetFilter) {
+      afterNextRender(() => {
+        const list = this.tagList()?.nativeElement;
+        const index = this.matchingTags.indexOf(row);
+        const target = list?.querySelector('tbody')?.rows[index];
+        if (list && target) list.scrollTop = target.offsetTop - list.clientHeight / 2;
+      }, { injector: this.injector });
+    }
   }
 
   deleteTag(row: TagRow): void {
@@ -118,7 +128,6 @@ export class ConnectionsComponent implements OnInit {
     const index = this.editor.rows.indexOf(row);
     if (index < 0 || !confirm(this.translateNotice({ key: 'connections.tagTable.confirmDelete', name: row.tag.name }))) return;
     this.editor.rows.splice(index, 1);
-    if (this.tagPage && this.tagPage * this.pageSize >= this.matchingTags.length) this.tagPage--;
   }
 
   setRemote(key: Parameter, value: string): void {
@@ -159,6 +168,7 @@ export class ConnectionsComponent implements OnInit {
     this.tagDialog = null;
     this.filterTags('');
     this.editor = new ConnectionEditor();
+    this.advancedOpen.set(false);
     this.isNew.set(true);
     this.editing.set(true);
     this.error.set(null);
@@ -170,6 +180,7 @@ export class ConnectionsComponent implements OnInit {
     this.tagDialog = null;
     this.filterTags('');
     this.editor = new ConnectionEditor(connection);
+    this.advancedOpen.set(!!this.editor.advancedError);
     this.isNew.set(false);
     this.editing.set(true);
     this.error.set(null);
@@ -184,6 +195,10 @@ export class ConnectionsComponent implements OnInit {
   async save(): Promise<void> {
     if (!this.canWrite()) return;
     if (this.saving() || this.tagDialog) return;
+    if (this.editor.advancedError) {
+      this.advancedOpen.set(true);
+      return;
+    }
     const payload = this.editor.payload();
     if (!payload) return;
     this.saving.set(true);

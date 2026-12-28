@@ -1,7 +1,7 @@
 import { emptyConnection, PlcConnection, PlcTag } from './connection.models';
 import {
   Address, addressString, connectionString, newAddress, newS7, parseAddress, parseConnection,
-  S7Connection, types
+  integer, parameterNames, S7Connection, types, validParameter
 } from './s7-config';
 
 export interface TagRow {
@@ -73,14 +73,28 @@ export class ConnectionEditor {
     return generated && generated === row.original ? row.tag.address : generated;
   }
 
-  get error(): string | null {
+  get advancedError(): string | null {
     const d = this.draft;
     if (!/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(d.name) || d.name.length > 63) return 'connections.invalid.name';
     if (!d.source.trim()) return 'connections.invalid.source';
-    if (!this.preview) return 'connections.invalid.connection';
+    if (this.config) {
+      const { port, options } = this.config;
+      if (port && !integer(port, 1, 65535)) return 'connections.invalid.connection';
+      for (const key of parameterNames) {
+        const value = options[key];
+        if (value !== undefined && !validParameter(key, value)) return 'connections.invalid.connection';
+      }
+    }
     if (milliseconds(d.pollInterval) < 50) return 'connections.invalid.poll';
     if (!milliseconds(d.readTimeout)) return 'connections.invalid.timeout';
     if (!/^https?:\/\/[^\s/]/.test(d.vectorURL) || !URL.canParse(d.vectorURL)) return 'connections.invalid.vector';
+    return null;
+  }
+
+  get error(): string | null {
+    const advanced = this.advancedError;
+    if (advanced) return advanced;
+    if (!this.preview) return 'connections.invalid.connection';
     if (!this.rows.length) return 'connections.invalid.empty';
     const names = new Set<string>();
     for (const row of this.rows) {

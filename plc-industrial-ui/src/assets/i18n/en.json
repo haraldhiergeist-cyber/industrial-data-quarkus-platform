@@ -26,6 +26,8 @@
       "confirmDelete": "Delete tag “{name}” from this connection?"
     },
     "setup": {
+      "advanced": "Advanced connection settings",
+      "required": "Complete required fields",
       "rack": "CPU rack",
       "slot": "CPU slot",
       "endpoint": "PLC connection",

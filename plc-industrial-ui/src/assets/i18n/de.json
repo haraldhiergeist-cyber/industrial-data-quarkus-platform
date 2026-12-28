@@ -26,6 +26,8 @@
       "confirmDelete": "Tag „{name}“ aus der Verbindung löschen?"
     },
     "setup": {
+      "advanced": "Erweiterte Verbindungseinstellungen",
+      "required": "Pflichtangaben ergänzen",
       "rack": "CPU-Baugruppenträger",
       "slot": "CPU-Steckplatz",
       "endpoint": "SPS-Verbindung",
