@@ -72,8 +72,23 @@
               <small [class.invalid]="!validHost(config.host)">{{ 'connections.help.host' | translate }}</small>
             </label>
           } @else {
-            <small>{{ 'connections.help.fallback' | translate }}</small>
+            <label>{{ 'connections.setup.host' | translate }}
+              <input name="host" [value]="editor.readOnlyHost || '—'" readonly>
+              <small>{{ 'connections.help.fallback' | translate }}</small>
+            </label>
           }
+          <label>{{ 'connections.fields.name' | translate }}
+            <input name="name" [(ngModel)]="draft.name" [readonly]="!isNew()" required maxlength="63"
+              [attr.aria-invalid]="!editor.nameValid" aria-describedby="connection-name-help">
+            <small id="connection-name-help" [class.invalid]="!editor.nameValid">{{ 'connections.invalid.name' | translate }}</small>
+          </label>
+          <label>{{ 'connections.fields.source' | translate }}
+            <input name="source" [(ngModel)]="draft.source" required
+              [attr.aria-invalid]="!editor.sourceValid" aria-describedby="connection-source-help">
+            <small id="connection-source-help" [class.invalid]="!editor.sourceValid">
+              {{ (editor.sourceValid ? 'connections.help.source' : 'connections.invalid.source') | translate }}
+            </small>
+          </label>
         </div>
       </fieldset>
 
@@ -85,17 +100,6 @@
         @if (advancedError && !advancedOpen()) { <small>{{ 'connections.setup.required' | translate }}</small> }
       </button>
       <div id="advanced-settings" [hidden]="!advancedOpen()">
-        <div class="form-grid">
-          <label>{{ 'connections.fields.name' | translate }}
-            <input name="name" [(ngModel)]="draft.name" [readonly]="!isNew()" required maxlength="63">
-            <small>{{ 'connections.invalid.name' | translate }}</small>
-          </label>
-          <label>{{ 'connections.fields.source' | translate }}
-            <input name="source" [(ngModel)]="draft.source" required>
-            <small>{{ 'connections.help.source' | translate }}</small>
-          </label>
-        </div>
-
         <fieldset>
           <legend>{{ 'connections.fields.connectionString' | translate }}</legend>
           <div class="form-grid">
@@ -250,7 +254,7 @@
       </div>
       @let issue = editor.error;
       @let revealRequiredFields = !advancedOpen() && !!advancedError;
-      @if (issue && !advancedError) { <p class="invalid" role="alert">{{ issue | translate }}</p> }
+      @if (issue && !advancedError && editor.nameValid && editor.sourceValid) { <p class="invalid" role="alert">{{ issue | translate }}</p> }
       <div class="toolbar">
         <button type="button" class="secondary" (click)="cancel()">{{ 'connections.actions.cancel' | translate }}</button>
         <button type="submit" [disabled]="saving() || (!revealRequiredFields && (connectionForm.invalid || issue !== null))">{{ (saving() ? 'connections.actions.saving' : 'connections.actions.save') | translate }}</button>

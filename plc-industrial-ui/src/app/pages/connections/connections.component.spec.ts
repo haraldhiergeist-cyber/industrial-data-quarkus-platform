@@ -312,8 +312,12 @@ describe('ConnectionsComponent', () => {
     await fixture.whenStable();
     expect(root.querySelector('#advanced-settings')?.getClientRects().length).toBe(0);
     expect(root.querySelector('.advanced-toggle')?.getAttribute('aria-expanded')).toBe('false');
-    expect(root.querySelector('.editor > fieldset select')).toBeTruthy();
-    expect(root.querySelector('.editor > fieldset input[name=host]')).toBeTruthy();
+    const fields = root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.editor > fieldset .form-grid :is(select, input)');
+    expect(Array.from(fields, field => field.name)).toEqual(['', 'host', 'name', 'source']);
+    expect(fields[0].tagName).toBe('SELECT');
+    expect((fields[2] as HTMLInputElement).readOnly).toBeTrue();
+    expect((fields[3] as HTMLInputElement).readOnly).toBeFalse();
+    expect(root.querySelector('#advanced-settings :is([name=name], [name=source])')).toBeNull();
     await click('.editor button[type=submit]');
     expect(api.update).toHaveBeenCalledOnceWith(existing);
   });
@@ -341,7 +345,7 @@ describe('ConnectionsComponent', () => {
     expect(panel.hidden).toBeTrue();
   });
 
-  it('reveals missing required fields on first submit and blocks invalid values', async () => {
+  it('shows name and source errors in the main grid independently of technical errors', async () => {
     const { page, fixture, root, click, change, api } = await setup(true);
     page.create();
     fixture.detectChanges();
@@ -349,12 +353,24 @@ describe('ConnectionsComponent', () => {
     const panel = root.querySelector<HTMLElement>('#advanced-settings')!;
     expect(panel.hidden).toBeTrue();
     await change('host', 'plc.example');
-    await click('.editor button[type=submit]');
-    expect(panel.hidden).toBeFalse();
-    expect(panel.textContent).toContain('connections.invalid.name');
+    const grid = root.querySelector('.editor > fieldset .form-grid')!;
+    expect(grid.querySelector<HTMLInputElement>('[name=name]')?.readOnly).toBeFalse();
+    await change('name', 'Invalid Name');
+    await change('source', '   ');
+    expect(grid.querySelector('#connection-name-help.invalid')?.textContent).toContain('connections.invalid.name');
+    expect(grid.querySelector('#connection-source-help.invalid')?.textContent).toContain('connections.invalid.source');
+    expect(root.querySelector<HTMLButtonElement>('.editor button[type=submit]')?.disabled).toBeTrue();
+    await page.save();
+    expect(panel.hidden).toBeTrue();
     expect(api.create).not.toHaveBeenCalled();
+    await click('.advanced-toggle');
+    await click('.advanced-toggle');
+    expect(panel.hidden).toBeTrue();
+    expect(grid.querySelectorAll('input[aria-invalid=true]').length).toBe(2);
     await change('name', 'new-plc');
     await change('source', 'production');
+    expect(grid.querySelectorAll('.invalid').length).toBe(0);
+    await click('.advanced-toggle');
     await change('readTimeout', '0s');
     await click('.advanced-toggle');
     expect(panel.hidden).toBeFalse();
@@ -362,6 +378,21 @@ describe('ConnectionsComponent', () => {
     await change('readTimeout', '2s');
     await click('.advanced-toggle');
     expect(panel.hidden).toBeTrue();
+  });
+
+  it('keeps the host visible and read-only for a preserved protocol', async () => {
+    const { page, fixture, root, click } = await setup(true);
+    const existing = { ...input, connectionString: 'modbus-tcp://plc.example:502' };
+    page.edit(existing);
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const host = root.querySelector<HTMLInputElement>('.editor > fieldset input[name=host]')!;
+    expect(host.value).toBe('plc.example');
+    expect(host.readOnly).toBeTrue();
+    await click('.advanced-toggle');
+    expect(root.querySelectorAll('.editor > fieldset .form-grid > label').length).toBe(4);
+    expect(page.editor.payload()).toEqual(existing);
   });
 
   it('opens advanced settings on load for invalid timing, URLs and PLC parameters', async () => {

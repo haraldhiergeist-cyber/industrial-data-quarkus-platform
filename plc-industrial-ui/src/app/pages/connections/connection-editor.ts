@@ -73,10 +73,22 @@ export class ConnectionEditor {
     return generated && generated === row.original ? row.tag.address : generated;
   }
 
+  get readOnlyHost(): string {
+    const raw = this.draft.connectionString;
+    return URL.canParse(raw) ? new URL(raw).hostname : '';
+  }
+
+  get nameValid(): boolean {
+    const name = this.draft.name;
+    return name.length <= 63 && /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(name);
+  }
+
+  get sourceValid(): boolean {
+    return !!this.draft.source.trim();
+  }
+
   get advancedError(): string | null {
     const d = this.draft;
-    if (!/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(d.name) || d.name.length > 63) return 'connections.invalid.name';
-    if (!d.source.trim()) return 'connections.invalid.source';
     if (this.config) {
       const { port, options } = this.config;
       if (port && !integer(port, 1, 65535)) return 'connections.invalid.connection';
@@ -92,6 +104,8 @@ export class ConnectionEditor {
   }
 
   get error(): string | null {
+    if (!this.nameValid) return 'connections.invalid.name';
+    if (!this.sourceValid) return 'connections.invalid.source';
     const advanced = this.advancedError;
     if (advanced) return advanced;
     if (!this.preview) return 'connections.invalid.connection';
