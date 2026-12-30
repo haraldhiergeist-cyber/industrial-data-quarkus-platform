@@ -211,9 +211,12 @@ export class ConnectionsComponent implements OnInit {
       this.editing.set(false);
       this.message.set({ key: 'connections.success.saved', name: current.name });
       await this.reload();
-    } catch (error) {
+    }
+    catch (error) {
+      console.error('PLC connection save failed:', error);
       this.error.set(this.errorMessage(error));
-    } finally {
+    }
+    finally {
       this.saving.set(false);
     }
   }

@@ -52,6 +52,13 @@ export class AuthService {
       messageReceiveTimeout: 1000
     });
 
+    // TEMPORÄRE DIAGNOSE
+    console.info('Keycloak authentication state', {
+      authenticated: this.keycloak.authenticated,
+      hasAccessToken: !!this.keycloak.token,
+      hasRefreshToken: !!this.keycloak.refreshToken
+    });
+
     this.authenticated.set(loggedIn);
 
     if (loggedIn) {
