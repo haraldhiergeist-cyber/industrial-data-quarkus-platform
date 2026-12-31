@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal, ViewContainerRef } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { NgModel } from '@angular/forms';
-import { firstValueFrom, of, timeout } from 'rxjs';
+import { firstValueFrom, Observable, of, timeout } from 'rxjs';
 import { Dialog } from 'primeng/dialog';
 import { AuthService } from '@/app/core/auth/auth.service';
 import { TranslationService } from '@/app/core/i18n/translation.service';
@@ -21,6 +21,7 @@ describe('ConnectionsComponent', () => {
     const api = {
       create: jasmine.createSpy().and.returnValue(of(input)),
       list: jasmine.createSpy().and.returnValue(of([input])),
+      status: jasmine.createSpy().and.returnValue(of([{ name: 'plc', state: 'DISCONNECTED' }])),
       update: jasmine.createSpy().and.returnValue(of(input))
     };
     const language = signal('de');
@@ -133,6 +134,22 @@ describe('ConnectionsComponent', () => {
     await hidden;
     await fixture.whenStable();
     expect(document.body.classList.contains('p-overflow-hidden')).toBeFalse();
+  });
+
+  it('shows live status separately from activation and fails closed on monitoring errors', async () => {
+    const { page, fixture, root, api } = await setup(false);
+    expect(api.status).toHaveBeenCalled();
+    expect(page.statusFor(input)).toBe('DISCONNECTED');
+    expect(root.textContent).toContain('de.connections.runtimeStatus.DISCONNECTED');
+    api.status.and.returnValue(of([{ name: 'plc', state: 'CONNECTED' }]));
+    await page.refreshStatus();
+    fixture.detectChanges();
+    expect(page.statusFor(input)).toBe('CONNECTED');
+    expect(page.statusFor({ ...input, active: false })).toBe('DISABLED');
+    api.status.and.returnValue(new Observable(observer => observer.error(new Error('Prometheus offline'))));
+    await page.refreshStatus();
+    fixture.detectChanges();
+    expect(page.statusFor(input)).toBe('UNKNOWN');
   });
 
   it('keeps public reads and rejects edits without the write role', async () => {

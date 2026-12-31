@@ -21,7 +21,7 @@
   @if (loading()) { <p>{{ 'connections.loading' | translate }}</p> }
   <div class="table-wrap">
     <table>
-      <thead><tr><th>{{ 'connections.fields.name' | translate }}</th><th>{{ 'connections.fields.address' | translate }}</th><th>{{ 'connections.fields.tags' | translate }}</th><th>{{ 'connections.desiredState' | translate }}</th><th>{{ 'connections.actions.title' | translate }}</th></tr></thead>
+      <thead><tr><th>{{ 'connections.fields.name' | translate }}</th><th>{{ 'connections.fields.address' | translate }}</th><th>{{ 'connections.fields.tags' | translate }}</th><th>{{ 'connections.desiredState' | translate }}</th><th>{{ 'connections.actualState' | translate }}</th><th>{{ 'connections.actions.title' | translate }}</th></tr></thead>
       <tbody>
         @for (connection of connections(); track connection.name) {
           <tr>
@@ -29,6 +29,17 @@
             <td class="address">{{ connection.connectionString }}</td>
             <td>{{ connection.tags.length }}</td>
             <td><span [class.enabled]="connection.active" class="state">{{ (connection.active ? 'connections.status.active' : 'connections.status.inactive') | translate }}</span></td>
+            <td>
+              @let plcState = statusFor(connection);
+              <span class="runtime-state" [class.connected]="plcState === 'CONNECTED'"
+                [class.disconnected]="plcState === 'DISCONNECTED'"
+                [class.connecting]="plcState === 'CONNECTING'"
+                [class.unknown]="plcState === 'UNKNOWN'"
+                [class.disabled]="plcState === 'DISABLED'">
+                <span class="runtime-dot" aria-hidden="true"></span>
+                {{ ('connections.runtimeStatus.' + plcState) | translate }}
+              </span>
+            </td>
             <td class="actions">
               @if (canWrite()) {
                 <button type="button" class="secondary" (click)="edit(connection)" [disabled]="saving()">{{ 'connections.actions.edit' | translate }}</button>
@@ -40,7 +51,7 @@
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="5">{{ 'connections.empty' | translate }}</td></tr>
+          <tr><td colspan="6">{{ 'connections.empty' | translate }}</td></tr>
         }
       </tbody>
     </table>

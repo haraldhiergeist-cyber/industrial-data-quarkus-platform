@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { PlcConnection } from './connection.models';
+import { PlcConnection, PlcConnectionRuntimeStatus } from './connection.models';
 
 @Injectable({ providedIn: 'root' })
 export class ConnectionApiService {
@@ -10,6 +10,10 @@ export class ConnectionApiService {
 
   list() {
     return this.http.get<PlcConnection[]>(this.url);
+  }
+
+  status() {
+    return this.http.get<PlcConnectionRuntimeStatus[]>(this.url + '/status');
   }
 
   create(connection: PlcConnection) {

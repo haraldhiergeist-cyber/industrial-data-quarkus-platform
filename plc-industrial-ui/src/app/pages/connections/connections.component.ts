@@ -1,10 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, interval } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConnectionApiService } from './connection-api.service';
 import { AuthService } from '@/app/core/auth/auth.service';
-import { PlcConnection } from './connection.models';
+import { PlcConnection, PlcConnectionRuntimeState } from './connection.models';
 import { TranslatePipe } from '@/app/core/i18n/translate.pipe';
 import { TranslationService } from '@/app/core/i18n/translation.service';
 import { DialogModule } from 'primeng/dialog';
@@ -32,11 +33,13 @@ export class ConnectionsComponent implements OnInit {
   private readonly translations = inject(TranslationService);
   private readonly api = inject(ConnectionApiService);
   private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
   // Public browsing remains available. The API independently enforces the write role.
   readonly canWrite = computed(() =>
     this.auth.authenticated() && this.auth.hasRole('plc-connections-write')
   );
   readonly connections = signal<PlcConnection[]>([]);
+  readonly connectionStates = signal<Record<string, PlcConnectionRuntimeState>>({});
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly error = signal<ConnectionNotice | null>(null);
@@ -149,6 +152,26 @@ export class ConnectionsComponent implements OnInit {
 
   ngOnInit(): void {
     void this.reload();
+    interval(30_000).pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => void this.refreshStatus());
+  }
+
+  statusFor(connection: PlcConnection): PlcConnectionRuntimeState {
+    return connection.active
+      ? (this.connectionStates()[connection.name] ?? 'UNKNOWN')
+      : 'DISABLED';
+  }
+
+  async refreshStatus(): Promise<void> {
+    try {
+      const results = await firstValueFrom(this.api.status());
+      this.connectionStates.set(Object.fromEntries(
+        results.map(result => [result.name, result.state])
+      ));
+    } catch {
+      // A monitoring outage must not leave a stale green CONNECTED indicator.
+      this.connectionStates.set({});
+    }
   }
 
   async reload(): Promise<void> {
@@ -156,6 +179,7 @@ export class ConnectionsComponent implements OnInit {
     this.error.set(null);
     try {
       this.connections.set(await firstValueFrom(this.api.list()));
+      await this.refreshStatus();
     } catch (error) {
       this.error.set(this.errorMessage(error));
     } finally {
