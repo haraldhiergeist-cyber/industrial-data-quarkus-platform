@@ -88,7 +88,7 @@
       "bit": "Wählen Sie ein Bit von 0 bis 7."
     },
     "title": "SPS-Verbindungen",
-    "description": "Hier verwalten Sie PLCConnection-Ressourcen in Kubernetes. „Aktiv“ bezeichnet den gewünschten Zustand. Ob die SPS erreichbar ist, wird hier nicht geprüft.",
+    "description": "Hier verwalten Sie PLCConnection-Ressourcen in Kubernetes. „Aktiv“ ist der gewünschte Zustand; der SPS-Status wird über Prometheus ermittelt.",
     "actions": {
       "refresh": "Aktualisieren",
       "create": "+ Neue Verbindung",
@@ -144,6 +144,14 @@
       "forbidden": "Keine Berechtigung (HTTP {status}). Änderungen erfordern die Rolle plc-connections-write.",
       "http": "Der Connection Manager ist nicht erreichbar oder hat einen Fehler gemeldet (HTTP {status}).",
       "unknown": "Unbekannter Fehler beim Aufruf des Connection Managers."
+    },
+    "actualState": "SPS-Status",
+    "runtimeStatus": {
+      "CONNECTED": "Verbunden",
+      "DISCONNECTED": "Getrennt",
+      "CONNECTING": "Verbinde …",
+      "DISABLED": "Deaktiviert",
+      "UNKNOWN": "Unbekannt"
     }
   },
   "dashboard": {
@@ -154,10 +162,10 @@
     "level": "Füllstand",
     "allReadings": "Alle PLC-Messwerte",
     "quality": {
-    "good": "Gut",
-    "uncertain": "Unsicher",
-    "bad": "Schlecht"
-   },
+      "good": "Gut",
+      "uncertain": "Unsicher",
+      "bad": "Schlecht"
+    },
     "table": {
       "tag": "Tag",
       "value": "Wert",
@@ -182,7 +190,7 @@
     "resetZoom": "Zoom zurücksetzen"
   },
   "timeRange": {
-   "last5Minutes": "Letzte 5 Minuten",
+    "last5Minutes": "Letzte 5 Minuten",
     "last15Minutes": "Letzte 15 Minuten",
     "last1Hour": "Letzte 1 Stunde",
     "last24Hours": "Letzte 24 Stunden"

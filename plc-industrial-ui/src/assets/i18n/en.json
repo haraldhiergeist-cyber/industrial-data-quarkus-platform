@@ -88,7 +88,7 @@
       "bit": "Select a bit from 0 to 7."
     },
     "title": "PLC connections",
-    "description": "Manage PLCConnection resources in Kubernetes. “Active” indicates the desired state. It does not confirm that the PLC is reachable.",
+    "description": "Manage PLCConnection resources in Kubernetes. “Active” is the desired state; actual PLC status is obtained through Prometheus.",
     "actions": {
       "refresh": "Refresh",
       "create": "+ New connection",
@@ -144,6 +144,14 @@
       "forbidden": "Access denied (HTTP {status}). Changes require the plc-connections-write role.",
       "http": "The Connection Manager is unreachable or returned an error (HTTP {status}).",
       "unknown": "An unknown error occurred while contacting the Connection Manager."
+    },
+    "actualState": "PLC status",
+    "runtimeStatus": {
+      "CONNECTED": "Connected",
+      "DISCONNECTED": "Disconnected",
+      "CONNECTING": "Connecting…",
+      "DISABLED": "Disabled",
+      "UNKNOWN": "Unknown"
     }
   },
   "dashboard": {
@@ -153,10 +161,10 @@
     "pressure": "Pressure",
     "level": "Level",
     "allReadings": "All PLC Readings",
-   "quality": {
-    "good": "Good",
-    "uncertain": "Uncertain",
-    "bad": "Bad"
+    "quality": {
+      "good": "Good",
+      "uncertain": "Uncertain",
+      "bad": "Bad"
     },
     "table": {
       "tag": "Tag",
@@ -182,7 +190,7 @@
     "resetZoom": "Reset Zoom"
   },
   "timeRange": {
-     "last5Minutes": "Last 5 minutes",
+    "last5Minutes": "Last 5 minutes",
     "last15Minutes": "Last 15 minutes",
     "last1Hour": "Last 1 hour",
     "last24Hours": "Last 24 hours"

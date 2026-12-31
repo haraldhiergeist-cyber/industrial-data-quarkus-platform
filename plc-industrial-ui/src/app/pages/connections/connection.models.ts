@@ -1,3 +1,10 @@
+export type PlcConnectionRuntimeState = 'CONNECTED' | 'DISCONNECTED' | 'CONNECTING' | 'DISABLED' | 'UNKNOWN';
+
+export interface PlcConnectionRuntimeStatus {
+  name: string;
+  state: PlcConnectionRuntimeState;
+}
+
 export interface PlcTag {
   name: string;
   address: string;

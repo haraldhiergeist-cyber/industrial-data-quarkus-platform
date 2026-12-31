@@ -59,3 +59,11 @@ output, code, .invalid { overflow-wrap:anywhere; }
   .tag-table { min-width:29rem; }
   .tags-header input[type=search] { order:1; flex-basis:100%; max-width:none; }
 }
+
+/* Actual PLC connectivity is distinct from the desired Active state. */
+.runtime-state { display:inline-flex; align-items:center; gap:.45rem; white-space:nowrap; font-size:.875rem; }
+.runtime-dot { width:.55rem; height:.55rem; border-radius:50%; flex:none; background:#64748b; }
+.runtime-state.connected .runtime-dot { background:#16a34a; }
+.runtime-state.disconnected .runtime-dot { background:#dc2626; }
+.runtime-state.connecting .runtime-dot { background:#d97706; }
+.runtime-state.unknown .runtime-dot, .runtime-state.disabled .runtime-dot { background:#64748b; }
